@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="descripcion">Mira la zona que elijas y toca el botón 2X cuando aparece. No guarda ni envía capturas.</string>
+    <string name="descripcion">Automatiza toques en el botón 2X. Solo captura la pantalla mientras el bot está activo, analiza la zona que elijas y descarta la imagen. No lee texto, no guarda nada y no tiene acceso a Internet.</string>
 </resources>

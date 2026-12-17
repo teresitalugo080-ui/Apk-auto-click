@@ -2,7 +2,10 @@ package com.autoclick2x;
 
 import android.accessibilityservice.AccessibilityService;
 import android.accessibilityservice.GestureDescription;
+import android.content.BroadcastReceiver;
+import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
@@ -48,6 +51,15 @@ public class BotService extends AccessibilityService {
     private boolean running;
     private int generation, clicks;
 
+    /** Detiene el bot al apagar la pantalla. */
+    private final BroadcastReceiver screenOff = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            stop();
+        }
+    };
+    private boolean receiverOn;
+
     @Override
     protected void onServiceConnected() {
         instance = this;
@@ -58,6 +70,8 @@ public class BotService extends AccessibilityService {
         int[] px = new int[b.getWidth() * b.getHeight()];
         b.getPixels(px, 0, b.getWidth(), 0, 0, b.getWidth(), b.getHeight());
         matcher = new Matcher(px, b.getWidth());
+        registerReceiver(screenOff, new IntentFilter(Intent.ACTION_SCREEN_OFF));
+        receiverOn = true;
     }
 
     @Override
@@ -69,8 +83,17 @@ public class BotService extends AccessibilityService {
     @Override
     public boolean onUnbind(Intent intent) {
         closeAll();
+        if (receiverOn) unregisterReceiver(screenOff);
+        receiverOn = false;
         instance = null;
         return super.onUnbind(intent);
+    }
+
+    /** Cierra el panel y desactiva el servicio de accesibilidad. */
+    void shutDown() {
+        closeAll();
+        instance = null;
+        disableSelf();
     }
 
     // ---------- Panel flotante ----------
@@ -79,35 +102,27 @@ public class BotService extends AccessibilityService {
         if (panel != null) return;
         panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setPadding(16, 16, 16, 16);
-        panel.setBackgroundColor(0xEE202020);
+        int pad = Ui.dp(this, 10);
+        panel.setPadding(pad, pad, pad, pad);
+        panel.setBackground(Ui.rounded(this, 0xF2172033, 16));
 
-        status = new TextView(this);
-        status.setTextColor(Color.WHITE);
-        status.setText("≡ Arrástrame");
+        status = Ui.text(this, "≡ Arrástrame", 14, Color.WHITE);
+        status.setPadding(pad / 2, pad, pad / 2, pad);
         panel.addView(status);
 
-        Button select = button("Área", v -> {
+        Ui.button(this, panel, "Área", Ui.NEUTRAL, v -> {
             stop();
             showBox();
         });
-        toggle = button("▶ Activar", v -> {
+        toggle = Ui.button(this, panel, "▶ Activar", Ui.ACCENT, v -> {
             if (running) stop(); else start();
         });
-        button("✕ Cerrar", v -> closeAll());
+        Ui.button(this, panel, "✕ Cerrar", Ui.DANGER, v -> closeAll());
 
-        WindowManager.LayoutParams p = params(WindowManager.LayoutParams.WRAP_CONTENT,
-                WindowManager.LayoutParams.WRAP_CONTENT, 0, 200);
+        WindowManager.LayoutParams p = params(Ui.dp(this, 140),
+                WindowManager.LayoutParams.WRAP_CONTENT, 0, Ui.dp(this, 80));
         status.setOnTouchListener(dragger(panel, p, false));
         wm.addView(panel, p);
-    }
-
-    private Button button(String text, View.OnClickListener click) {
-        Button b = new Button(this);
-        b.setText(text);
-        b.setOnClickListener(click);
-        panel.addView(b);
-        return b;
     }
 
     private void showBox() {
@@ -249,7 +264,11 @@ public class BotService extends AccessibilityService {
 
             @Override
             public void onFailure(int errorCode) {
-                main.post(() -> next(gen, SCAN_MS));
+                main.post(() -> {
+                    if (!running || gen != generation) return;
+                    status.setText("Sin captura (código " + errorCode + ")");
+                    next(gen, AFTER_CLICK_MS);
+                });
             }
         });
     }

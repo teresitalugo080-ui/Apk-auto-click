@@ -1,5 +1,7 @@
 name: Crear APK
 on: [push, workflow_dispatch]
+permissions:
+  contents: read
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -12,9 +14,21 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.10.2'
+      - name: Preparar firma
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.p12"
+            echo "KEYSTORE_FILE=$RUNNER_TEMP/release.p12" >> "$GITHUB_ENV"
+          else
+            echo "::warning::Sin secreto KEYSTORE_B64: se firma con una clave temporal"
+          fi
       - name: Compilar
-        run: gradle assembleDebug
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: gradle assembleRelease
       - uses: actions/upload-artifact@v4
         with:
           name: AutoClick2X-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: app/build/outputs/apk/release/app-release.apk

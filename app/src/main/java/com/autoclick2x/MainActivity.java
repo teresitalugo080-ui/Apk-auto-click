@@ -1,11 +1,12 @@
 package com.autoclick2x;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.Intent;
+import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
 import android.provider.Settings;
-import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -13,48 +14,100 @@ import android.widget.Toast;
 
 public class MainActivity extends Activity {
 
+    private TextView state;
+
     @Override
-    protected void onCreate(Bundle state) {
-        super.onCreate(state);
+    protected void onCreate(Bundle saved) {
+        super.onCreate(saved);
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(48, 96, 48, 48);
+        int pad = Ui.dp(this, 20);
+        root.setPadding(pad, pad * 2, pad, pad);
 
-        TextView info = new TextView(this);
-        info.setTextSize(18);
-        info.setText("AutoClick 2X\n\nSigue los pasos en orden.\n\n"
-                + "Si Android dice \"Ajuste restringido\" en el paso 1: abre Información de la app, "
-                + "menú ⋮ y toca \"Permitir ajustes restringidos\".\n");
-        root.addView(info);
+        root.addView(Ui.text(this, "AutoClick 2X", 28, Color.WHITE));
+        root.addView(Ui.text(this, "Versión 2.0 · funciona sin Internet", 14, Ui.MUTED));
 
-        add(root, "Información de la app (ajustes restringidos)", () -> startActivity(new Intent(
+        LinearLayout setup = card(root, "Estado");
+        state = Ui.text(this, "", 16, Color.WHITE);
+        setup.addView(state);
+        Ui.button(this, setup, "Activar servicio", Ui.ACCENT, v -> askConsent());
+        Ui.button(this, setup, "Abrir panel flotante", Ui.ACCENT, v -> openPanel());
+        Ui.button(this, setup, "Apagar servicio por completo", Ui.DANGER, v -> turnOff());
+
+        LinearLayout privacy = card(root, "Privacidad");
+        privacy.addView(Ui.text(this,
+                "• Captura la pantalla solo mientras el bot está activo.\n"
+                + "• Analiza la zona que elijas y descarta la imagen.\n"
+                + "• No lee texto ni contraseñas y no guarda archivos.\n"
+                + "• No tiene permiso de Internet.\n"
+                + "• Se detiene al apagar la pantalla.", 14, Ui.MUTED));
+
+        LinearLayout help = card(root, "Ayuda");
+        help.addView(Ui.text(this, "Si Android muestra \"Ajuste restringido\": abre la "
+                + "información de la app, menú ⋮, \"Permitir ajustes restringidos\".\n\n"
+                + "Apps de banco pueden negarse a abrir con un servicio de accesibilidad activo. "
+                + "Apágalo al terminar.", 14, Ui.MUTED));
+        Ui.button(this, help, "Información de la app", Ui.NEUTRAL, v -> startActivity(new Intent(
                 Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()))));
-        add(root, "1. Activar accesibilidad (mostrar sobre apps y tocar)", () -> startActivity(
-                new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
-        add(root, "2. Segundo plano (batería sin restricciones)", () -> startActivity(
+        Ui.button(this, help, "Ajustes de batería (opcional)", Ui.NEUTRAL, v -> startActivity(
                 new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)));
-        add(root, "3. Abrir panel flotante", () -> {
-            if (BotService.instance == null) {
-                toast("Falta el paso 1");
-            } else {
-                BotService.instance.showPanel();
-                moveTaskToBack(true);
-            }
-        });
 
         ScrollView scroll = new ScrollView(this);
+        scroll.setBackgroundColor(Ui.BG);
         scroll.addView(root);
         setContentView(scroll);
     }
 
-    private void add(LinearLayout root, String text, Runnable action) {
-        Button b = new Button(this);
-        b.setText(text);
-        b.setOnClickListener(v -> action.run());
-        root.addView(b);
+    @Override
+    protected void onResume() {
+        super.onResume();
+        refresh();
+        // El servicio puede tardar un momento en conectarse al volver de Ajustes.
+        state.postDelayed(this::refresh, 800);
     }
 
-    private void toast(String text) {
-        Toast.makeText(this, text, Toast.LENGTH_LONG).show();
+    private void refresh() {
+        state.setText(BotService.instance != null ? "● Servicio activado" : "○ Servicio apagado");
+    }
+
+    private LinearLayout card(LinearLayout root, String title) {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackground(Ui.rounded(this, Ui.CARD, 16));
+        int pad = Ui.dp(this, 16);
+        card.setPadding(pad, pad, pad, pad);
+        card.addView(Ui.text(this, title, 18, Color.WHITE));
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
+        p.topMargin = pad;
+        root.addView(card, p);
+        return card;
+    }
+
+    private void askConsent() {
+        new AlertDialog.Builder(this)
+                .setTitle("Permiso de accesibilidad")
+                .setMessage("AutoClick 2X usa el servicio de accesibilidad para:\n\n"
+                        + "1. Mostrar su panel sobre otras apps.\n"
+                        + "2. Capturar la pantalla mientras el bot está activo, para buscar el botón 2X.\n"
+                        + "3. Tocar ese botón por ti.\n\n"
+                        + "Las imágenes no salen del teléfono ni se guardan.")
+                .setPositiveButton("Acepto", (d, w) ->
+                        startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)))
+                .setNegativeButton("Cancelar", null)
+                .show();
+    }
+
+    private void openPanel() {
+        if (BotService.instance == null) {
+            Toast.makeText(this, "Primero activa el servicio", Toast.LENGTH_LONG).show();
+            return;
+        }
+        BotService.instance.showPanel();
+        moveTaskToBack(true);
+    }
+
+    private void turnOff() {
+        if (BotService.instance != null) BotService.instance.shutDown();
+        refresh();
     }
 }

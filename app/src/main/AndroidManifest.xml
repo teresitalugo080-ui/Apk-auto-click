@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Sin permiso de Internet: la app no puede enviar datos a ningún servidor. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <application android:label="AutoClick 2X" android:icon="@drawable/boton"
+    <application
+        android:label="AutoClick 2X"
+        android:icon="@drawable/icono"
+        android:allowBackup="false"
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter>
@@ -8,13 +12,16 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-        <service android:name=".BotService" android:exported="false"
+        <service
+            android:name=".BotService"
+            android:exported="false"
             android:label="AutoClick 2X"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
             <intent-filter>
                 <action android:name="android.accessibilityservice.AccessibilityService" />
             </intent-filter>
-            <meta-data android:name="android.accessibilityservice"
+            <meta-data
+                android:name="android.accessibilityservice"
                 android:resource="@xml/bot_service" />
         </service>
     </application>
